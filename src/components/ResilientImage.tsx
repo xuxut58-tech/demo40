@@ -10,7 +10,11 @@ interface ResilientImageProps {
 export function ResilientImage({ src, alt, className = '' }: ResilientImageProps) {
   const [failed, setFailed] = useState(false);
 
-  if (!src || failed) {
+  const resolvedSrc = src.startsWith('/src/assets/')
+    ? `${import.meta.env.BASE_URL}${src.slice(1)}`
+    : src;
+
+  if (!resolvedSrc || failed) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#EEF2EF] to-[#E2E7E3] text-[#56605A] ${className}`}
@@ -25,7 +29,7 @@ export function ResilientImage({ src, alt, className = '' }: ResilientImageProps
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

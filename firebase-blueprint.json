@@ -1,0 +1,580 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public role, verification status, and publishing quota metadata for a registered user (no raw PII phone/email).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User or merchant display name",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Profile avatar URL",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "description": "Account role",
+          "enum": ["member", "merchant"]
+        },
+        "merchantVerified": {
+          "type": "boolean",
+          "description": "Whether merchant identity has been verified by admin"
+        },
+        "companyName": {
+          "type": "string",
+          "description": "Verified merchant enterprise name",
+          "maxLength": 80
+        },
+        "merchantBadge": {
+          "type": "string",
+          "description": "Exclusive badge label for verified merchants",
+          "maxLength": 30
+        },
+        "publishQuotaTotal": {
+          "type": "number",
+          "description": "Total publishing quota allocated to the account"
+        },
+        "publishQuotaUsed": {
+          "type": "number",
+          "description": "Publishing quota consumed"
+        },
+        "pinQuotaTotal": {
+          "type": "number",
+          "description": "Total pinned promotion quota allocated"
+        },
+        "pinQuotaUsed": {
+          "type": "number",
+          "description": "Pinned promotion quota consumed"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "avatarUrl",
+        "role",
+        "merchantVerified",
+        "companyName",
+        "merchantBadge",
+        "publishQuotaTotal",
+        "publishQuotaUsed",
+        "pinQuotaTotal",
+        "pinQuotaUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for user email, phone, and WeChat ID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "wechatId": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "phone", "wechatId", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server-controlled marker document designating administrator accounts.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        }
+      },
+      "required": ["uid"]
+    },
+    "MerchantApplication": {
+      "title": "MerchantApplication",
+      "description": "Application submitted by a regular user to upgrade to a verified merchant.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "licenseNo": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40
+        },
+        "businessType": {
+          "type": "string",
+          "enum": ["冷链贸易商", "源头工厂", "口岸进口商", "烘焙/餐饮采购"]
+        },
+        "warehouseCity": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "wechatId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "companyName",
+        "licenseNo",
+        "businessType",
+        "warehouseCity",
+        "contactName",
+        "phone",
+        "wechatId",
+        "status",
+        "reviewNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DurianListing": {
+      "title": "DurianListing",
+      "description": "Public frozen durian pulp inventory sale or procurement demand listing with masked contact preview only.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "publisherName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "publisherBadge": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "publisherVerified": {
+          "type": "boolean"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["sell", "buy"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80
+        },
+        "variety": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "grade": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "origin": {
+          "type": "string",
+          "enum": ["泰国", "马来西亚", "越南", "其他产地"]
+        },
+        "spec": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "specBagKg": {
+          "type": "number",
+          "description": "Weight per bag in kg"
+        },
+        "specBagsPerPiece": {
+          "type": "number",
+          "description": "Number of bags per carton/piece (袋/件)"
+        },
+        "quantityTons": {
+          "type": "number"
+        },
+        "quantityKg": {
+          "type": "number",
+          "description": "Total quantity in kg (auto-calculated from spec and pieces)"
+        },
+        "quantityPieces": {
+          "type": "number",
+          "description": "Quantity in pieces/cartons (件)"
+        },
+        "pricePerTon": {
+          "type": "number"
+        },
+        "priceUnit": {
+          "type": "string",
+          "enum": ["ton", "kg", "negotiable"]
+        },
+        "priceDisplay": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "storageTemp": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "warehouseCity": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "shelfLife": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "description": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 1000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "maskedPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "maskedWechat": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected", "archived"]
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "pinRequestStatus": {
+          "type": "string",
+          "enum": ["none", "requested", "approved", "rejected"]
+        },
+        "pinNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "pinnedUntil": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "messageCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "publisherName",
+        "publisherBadge",
+        "publisherVerified",
+        "type",
+        "title",
+        "variety",
+        "grade",
+        "origin",
+        "spec",
+        "quantityTons",
+        "pricePerTon",
+        "priceUnit",
+        "priceDisplay",
+        "storageTemp",
+        "warehouseCity",
+        "shelfLife",
+        "description",
+        "imageUrl",
+        "maskedPhone",
+        "maskedWechat",
+        "status",
+        "reviewNote",
+        "isPinned",
+        "pinRequestStatus",
+        "pinNote",
+        "pinnedUntil",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ListingContact": {
+      "title": "ListingContact",
+      "description": "Isolated raw publisher contact information visible only to owner, admin, or verified merchants.",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "wechatId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "listingId",
+        "ownerId",
+        "contactName",
+        "phone",
+        "wechatId",
+        "updatedAt"
+      ]
+    },
+    "ListingMessage": {
+      "title": "ListingMessage",
+      "description": "Online inquiry message between a signed-in user and a listing publisher.",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "listingTitle": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "listingOwnerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["member", "merchant", "admin"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "replyContent": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "replyBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "listingId",
+        "listingTitle",
+        "listingOwnerId",
+        "senderId",
+        "senderName",
+        "senderRole",
+        "content",
+        "replyContent",
+        "replyBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SystemMeta": {
+      "title": "SystemMeta",
+      "description": "Sentinel metadata document preventing repeated demo seeding.",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean"
+        },
+        "seededAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "seededBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": ["seeded", "seededAt", "seededBy"]
+    },
+    "UserFavorite": {
+      "title": "UserFavorite",
+      "description": "Bookmarked listing entry saved by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "listingId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "listingId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User role, merchant verification state, and publishing quota."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII document containing email, phone, and WeChat ID."
+    },
+    "/users/{userId}/favorites/{listingId}": {
+      "schema": { "$ref": "#/entities/UserFavorite" },
+      "description": "User bookmarked listings."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Administrator role lookup collection."
+    },
+    "/merchant_applications/{userId}": {
+      "schema": { "$ref": "#/entities/MerchantApplication" },
+      "description": "Verification applications submitted by users requesting verified merchant status."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/DurianListing" },
+      "description": "Frozen durian pulp inventory sales and procurement demand listings."
+    },
+    "/listing_contacts/{listingId}": {
+      "schema": { "$ref": "#/entities/ListingContact" },
+      "description": "Protected raw publisher contact details accessible only to owner, admin, or verified merchants."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ListingMessage" },
+      "description": "Online inquiry messages between users and listing publishers."
+    },
+    "/system_meta/{docId}": {
+      "schema": { "$ref": "#/entities/SystemMeta" },
+      "description": "One-time seeding sentinel document."
+    }
+  }
+}

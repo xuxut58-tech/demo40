@@ -1,0 +1,511 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'xuxut58@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function userDocPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function isVerifiedMerchant() {
+      return isEmailVerified() &&
+        exists(userDocPath(request.auth.uid)) &&
+        get(userDocPath(request.auth.uid)).data.role == 'merchant' &&
+        get(userDocPath(request.auth.uid)).data.merchantVerified == true;
+    }
+
+    function hasPublishQuota() {
+      return exists(userDocPath(request.auth.uid)) &&
+        get(userDocPath(request.auth.uid)).data.publishQuotaUsed <
+        get(userDocPath(request.auth.uid)).data.publishQuotaTotal;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'avatarUrl', 'role', 'merchantVerified',
+          'companyName', 'merchantBadge', 'publishQuotaTotal', 'publishQuotaUsed',
+          'pinQuotaTotal', 'pinQuotaUsed', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'avatarUrl', 'role', 'merchantVerified',
+          'companyName', 'merchantBadge', 'publishQuotaTotal', 'publishQuotaUsed',
+          'pinQuotaTotal', 'pinQuotaUsed', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isBoundedString(data.displayName, 1, 60) &&
+        isOptionalString(data.avatarUrl, 500) &&
+        (data.role == 'member' || data.role == 'merchant') &&
+        data.merchantVerified is bool &&
+        isOptionalString(data.companyName, 80) &&
+        isOptionalString(data.merchantBadge, 30) &&
+        data.publishQuotaTotal is number && data.publishQuotaTotal >= 0 && data.publishQuotaTotal <= 10000 &&
+        data.publishQuotaUsed is number && data.publishQuotaUsed >= 0 && data.publishQuotaUsed <= 10000 &&
+        data.pinQuotaTotal is number && data.pinQuotaTotal >= 0 && data.pinQuotaTotal <= 1000 &&
+        data.pinQuotaUsed is number && data.pinQuotaUsed >= 0 && data.pinQuotaUsed <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'wechatId', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'wechatId', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isOptionalString(data.email, 160) &&
+        isOptionalString(data.phone, 30) &&
+        isOptionalString(data.wechatId, 60) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMerchantApplication(data) {
+      return data.keys().hasAll([
+          'uid', 'companyName', 'licenseNo', 'businessType', 'warehouseCity',
+          'contactName', 'phone', 'wechatId', 'status', 'reviewNote',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'companyName', 'licenseNo', 'businessType', 'warehouseCity',
+          'contactName', 'phone', 'wechatId', 'status', 'reviewNote',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isBoundedString(data.companyName, 2, 80) &&
+        isBoundedString(data.licenseNo, 6, 40) &&
+        (data.businessType == '冷链贸易商' ||
+          data.businessType == '源头工厂' ||
+          data.businessType == '口岸进口商' ||
+          data.businessType == '烘焙/餐饮采购') &&
+        isBoundedString(data.warehouseCity, 2, 40) &&
+        isBoundedString(data.contactName, 1, 40) &&
+        isBoundedString(data.phone, 6, 30) &&
+        isBoundedString(data.wechatId, 2, 60) &&
+        (data.status == 'pending' || data.status == 'approved' || data.status == 'rejected') &&
+        isOptionalString(data.reviewNote, 240) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll([
+          'ownerId', 'publisherName', 'publisherBadge', 'publisherVerified',
+          'type', 'title', 'variety', 'grade', 'origin', 'spec',
+          'quantityTons', 'pricePerTon', 'priceUnit', 'priceDisplay',
+          'storageTemp', 'warehouseCity', 'shelfLife', 'description',
+          'imageUrl', 'maskedPhone', 'maskedWechat',
+          'status', 'reviewNote', 'isPinned', 'pinRequestStatus',
+          'pinNote', 'pinnedUntil', 'messageCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'publisherName', 'publisherBadge', 'publisherVerified',
+          'type', 'title', 'variety', 'grade', 'origin', 'spec',
+          'specBagKg', 'specBagsPerPiece', 'quantityTons', 'quantityKg', 'quantityPieces',
+          'pricePerTon', 'priceUnit', 'priceDisplay',
+          'storageTemp', 'warehouseCity', 'shelfLife', 'description',
+          'imageUrl', 'maskedPhone', 'maskedWechat',
+          'status', 'reviewNote', 'isPinned', 'pinRequestStatus',
+          'pinNote', 'pinnedUntil', 'messageCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isBoundedString(data.publisherName, 1, 80) &&
+        isOptionalString(data.publisherBadge, 30) &&
+        data.publisherVerified is bool &&
+        (data.type == 'sell' || data.type == 'buy') &&
+        isBoundedString(data.title, 4, 80) &&
+        isBoundedString(data.variety, 2, 40) &&
+        isBoundedString(data.grade, 1, 30) &&
+        (data.origin == '泰国' || data.origin == '马来西亚' || data.origin == '越南' || data.origin == '其他产地') &&
+        isBoundedString(data.spec, 1, 40) &&
+        (!('specBagKg' in data) || (data.specBagKg is number && data.specBagKg > 0 && data.specBagKg <= 10000)) &&
+        (!('specBagsPerPiece' in data) || (data.specBagsPerPiece is number && data.specBagsPerPiece > 0 && data.specBagsPerPiece <= 10000)) &&
+        data.quantityTons is number && data.quantityTons > 0 && data.quantityTons <= 100000 &&
+        (!('quantityKg' in data) || (data.quantityKg is number && data.quantityKg >= 0 && data.quantityKg <= 100000000)) &&
+        (!('quantityPieces' in data) || (data.quantityPieces is number && data.quantityPieces >= 0 && data.quantityPieces <= 10000000)) &&
+        data.pricePerTon is number && data.pricePerTon >= 0 && data.pricePerTon <= 10000000 &&
+        (data.priceUnit == 'ton' || data.priceUnit == 'kg' || data.priceUnit == 'negotiable') &&
+        isBoundedString(data.priceDisplay, 1, 40) &&
+        isOptionalString(data.storageTemp, 30) &&
+        isBoundedString(data.warehouseCity, 2, 40) &&
+        isOptionalString(data.shelfLife, 40) &&
+        isBoundedString(data.description, 4, 1000) &&
+        isOptionalString(data.imageUrl, 500) &&
+        isBoundedString(data.maskedPhone, 3, 30) &&
+        isOptionalString(data.maskedWechat, 60) &&
+        (data.status == 'pending' || data.status == 'approved' || data.status == 'rejected' || data.status == 'archived') &&
+        isOptionalString(data.reviewNote, 300) &&
+        data.isPinned is bool &&
+        (data.pinRequestStatus == 'none' || data.pinRequestStatus == 'requested' || data.pinRequestStatus == 'approved' || data.pinRequestStatus == 'rejected') &&
+        isOptionalString(data.pinNote, 200) &&
+        isOptionalString(data.pinnedUntil, 40) &&
+        data.messageCount is number && data.messageCount >= 0 && data.messageCount <= 1000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidListingContact(data) {
+      return data.keys().hasAll(['listingId', 'ownerId', 'contactName', 'phone', 'wechatId', 'updatedAt']) &&
+        data.keys().hasOnly(['listingId', 'ownerId', 'contactName', 'phone', 'wechatId', 'updatedAt']) &&
+        isValidId(data.listingId) &&
+        isValidId(data.ownerId) &&
+        isBoundedString(data.contactName, 1, 40) &&
+        isBoundedString(data.phone, 6, 30) &&
+        isBoundedString(data.wechatId, 2, 60) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll([
+          'listingId', 'listingTitle', 'listingOwnerId', 'senderId',
+          'senderName', 'senderRole', 'content', 'replyContent',
+          'replyBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'listingId', 'listingTitle', 'listingOwnerId', 'senderId',
+          'senderName', 'senderRole', 'content', 'replyContent',
+          'replyBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.listingId) &&
+        isBoundedString(data.listingTitle, 1, 80) &&
+        isValidId(data.listingOwnerId) &&
+        isValidId(data.senderId) &&
+        isBoundedString(data.senderName, 1, 60) &&
+        (data.senderRole == 'member' || data.senderRole == 'merchant' || data.senderRole == 'admin') &&
+        isBoundedString(data.content, 2, 500) &&
+        isOptionalString(data.replyContent, 500) &&
+        isOptionalString(data.replyBy, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSystemMeta(data) {
+      return data.keys().hasAll(['seeded', 'seededAt', 'seededBy']) &&
+        data.keys().hasOnly(['seeded', 'seededAt', 'seededBy']) &&
+        data.seeded is bool &&
+        data.seededAt is timestamp &&
+        isValidId(data.seededBy);
+    }
+
+    // ---- Collection Match Rules ----
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isEmailVerified() &&
+        isValidUserProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().uid == userId &&
+        incoming().role == 'member' &&
+        incoming().merchantVerified == false &&
+        incoming().publishQuotaTotal == 0 &&
+        incoming().publishQuotaUsed == 0 &&
+        incoming().pinQuotaTotal == 0 &&
+        incoming().pinQuotaUsed == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isEmailVerified() &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'updatedAt'])
+          ) ||
+          (
+            request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['publishQuotaUsed', 'updatedAt']) &&
+            incoming().publishQuotaUsed == existing().publishQuotaUsed + 1 &&
+            incoming().publishQuotaUsed <= existing().publishQuotaTotal
+          ) ||
+          (
+            request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinQuotaUsed', 'updatedAt']) &&
+            incoming().pinQuotaUsed == existing().pinQuotaUsed + 1 &&
+            incoming().pinQuotaUsed <= existing().pinQuotaTotal
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow list: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId) &&
+          isEmailVerified() &&
+          isValidUserPrivateInfo(incoming()) &&
+          request.auth.uid == userId &&
+          incoming().uid == userId &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) &&
+          isEmailVerified() &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'wechatId', 'updatedAt'])));
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+
+      match /favorites/{listingId} {
+        allow get: if isValidId(userId) && isValidId(listingId) && isSignedIn() && request.auth.uid == userId;
+        allow list: if isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+        allow create: if isValidId(userId) && isValidId(listingId) &&
+          isEmailVerified() &&
+          request.auth.uid == userId &&
+          incoming().keys().hasAll(['uid', 'listingId', 'createdAt']) &&
+          incoming().keys().hasOnly(['uid', 'listingId', 'createdAt']) &&
+          incoming().uid == userId &&
+          incoming().listingId == listingId &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(listingId) && isSignedIn() && request.auth.uid == userId;
+      }
+    }
+
+    match /merchant_applications/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isEmailVerified() &&
+        isValidMerchantApplication(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().uid == userId &&
+        incoming().status == 'pending' &&
+        incoming().reviewNote == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isEmailVerified() &&
+        isValidMerchantApplication(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            existing().status == 'rejected' &&
+            incoming().status == 'pending' &&
+            incoming().reviewNote == '' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'companyName', 'licenseNo', 'businessType', 'warehouseCity',
+              'contactName', 'phone', 'wechatId', 'status', 'reviewNote', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId) && (
+        existing().status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+
+      allow list: if existing().status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && existing().ownerId == request.auth.uid);
+
+      allow create: if isValidId(listingId) &&
+        isEmailVerified() &&
+        isValidListing(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().messageCount == 0 &&
+        existsAfter(/databases/$(database)/documents/listing_contacts/$(listingId)) && (
+          (isAdmin() && incoming().ownerId == request.auth.uid) ||
+          (
+            incoming().ownerId == request.auth.uid &&
+            incoming().status == 'pending' &&
+            incoming().reviewNote == '' &&
+            incoming().isPinned == false &&
+            incoming().pinRequestStatus == 'none' &&
+            incoming().pinnedUntil == '' &&
+            isVerifiedMerchant() &&
+            hasPublishQuota()
+          )
+        );
+
+      allow update: if isValidId(listingId) &&
+        isEmailVerified() &&
+        isValidListing(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            request.auth.uid == existing().ownerId &&
+            (existing().status == 'pending' || existing().status == 'rejected') &&
+            incoming().status == 'pending' &&
+            incoming().reviewNote == '' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'variety', 'grade', 'origin', 'spec',
+              'specBagKg', 'specBagsPerPiece', 'quantityTons', 'quantityKg', 'quantityPieces',
+              'pricePerTon', 'priceUnit', 'priceDisplay', 'storageTemp',
+              'warehouseCity', 'shelfLife', 'description', 'imageUrl',
+              'maskedPhone', 'maskedWechat', 'status', 'reviewNote', 'updatedAt'
+            ])
+          ) ||
+          (
+            request.auth.uid == existing().ownerId &&
+            existing().status == 'approved' &&
+            incoming().status == 'archived' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            request.auth.uid == existing().ownerId &&
+            existing().status == 'approved' &&
+            (existing().pinRequestStatus == 'none' || existing().pinRequestStatus == 'rejected') &&
+            incoming().pinRequestStatus == 'requested' &&
+            incoming().isPinned == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinRequestStatus', 'pinNote', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(listingId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().ownerId == request.auth.uid && existing().status != 'approved')
+      );
+    }
+
+    match /listing_contacts/{listingId} {
+      // STRICT PII PROTECTION: Regular members and signed-out users CANNOT read raw contacts
+      allow get: if isValidId(listingId) &&
+        isSignedIn() && (
+          isAdmin() ||
+          existing().ownerId == request.auth.uid ||
+          isVerifiedMerchant()
+        );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().ownerId == request.auth.uid
+      );
+
+      allow create: if isValidId(listingId) &&
+        isEmailVerified() &&
+        isValidListingContact(incoming()) &&
+        incoming().listingId == listingId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isVerifiedMerchant());
+
+      allow update: if isValidId(listingId) &&
+        isEmailVerified() &&
+        isValidListingContact(incoming()) &&
+        incoming().listingId == existing().listingId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            request.auth.uid == existing().ownerId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['contactName', 'phone', 'wechatId', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(listingId) && isAdmin();
+    }
+
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (
+        isAdmin() ||
+        existing().senderId == request.auth.uid ||
+        existing().listingOwnerId == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().senderId == request.auth.uid ||
+        existing().listingOwnerId == request.auth.uid
+      );
+
+      allow create: if isValidId(messageId) &&
+        isEmailVerified() &&
+        isValidMessage(incoming()) &&
+        incoming().senderId == request.auth.uid &&
+        incoming().replyContent == '' &&
+        incoming().replyBy == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/listings/$(incoming().listingId)) &&
+        incoming().listingOwnerId == get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.ownerId;
+
+      allow update: if isValidId(messageId) &&
+        isEmailVerified() &&
+        isValidMessage(incoming()) &&
+        incoming().listingId == existing().listingId &&
+        incoming().listingOwnerId == existing().listingOwnerId &&
+        incoming().senderId == existing().senderId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            request.auth.uid == existing().listingOwnerId &&
+            incoming().replyBy == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['replyContent', 'replyBy', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    match /system_meta/{docId} {
+      allow get: if isValidId(docId) && isSignedIn() && isAdmin();
+      allow list: if false;
+      allow create, update: if isValidId(docId) && isAdmin() && isValidSystemMeta(incoming()) && incoming().seededAt == request.time && incoming().seededBy == request.auth.uid;
+      allow delete: if false;
+    }
+  }
+}

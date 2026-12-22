@@ -1,0 +1,6 @@
+{
+  "name": "金枕汇 - 冻榴莲肉供需交易信息平台",
+  "description": "专注冻榴莲肉库存出售与采购需求的微信生态信息发布系统，支持认证商户发布额度与专属标识、普通用户联系方式打码保护、置顶推广、在线留言与后台内容审核。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

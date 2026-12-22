@@ -72,7 +72,7 @@ export function PublishView({ onPublished, onGoProfile, onBack }: PublishViewPro
         <div className="bg-white border border-[#E3E7E3] rounded-2xl p-8 md:p-10 text-center space-y-4">
           <h1 className="text-xl font-bold text-[#171C19]">登录后发布供需信息</h1>
           <p className="text-sm text-[#56605A] leading-relaxed">
-            金枕汇实行实名商户发布机制。请先登录账户，完成商户认证后即可使用发布额度发布库存出售或采购需求。
+            榴联企服实行实名商户发布机制。请先登录账户，完成商户认证后即可使用发布额度发布库存出售或采购需求。
           </p>
           <button
             type="button"

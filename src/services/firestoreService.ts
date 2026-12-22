@@ -151,7 +151,7 @@ export async function createListingWithContact(
   const listingRef = doc(db, 'listings', listingId);
   const contactRef = doc(db, 'listing_contacts', listingId);
 
-  const publisherName = clampString(user.companyName || user.displayName || '金枕汇商户', 80);
+  const publisherName = clampString(user.companyName || user.displayName || '榴联企服商户', 80);
   const publisherBadge = isAdmin ? '平台直发' : user.merchantBadge || '认证商户';
 
   batch.set(listingRef, {

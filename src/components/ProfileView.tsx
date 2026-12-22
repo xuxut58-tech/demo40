@@ -136,7 +136,7 @@ export function ProfileView({
       <div className="max-w-lg mx-auto px-4 md:px-6 pt-8 md:pt-14 pb-24 space-y-4">
         <div className="bg-white border border-[#E3E7E3] rounded-2xl p-7 md:p-9 space-y-6">
           <div className="text-center space-y-2">
-            <h1 className="text-xl md:text-2xl font-bold text-[#171C19]">金枕汇</h1>
+            <h1 className="text-xl md:text-2xl font-bold text-[#171C19]">榴联企服</h1>
             <p className="text-sm text-[#56605A] leading-relaxed">
               登录后可同步收藏清单、在线留言询盘、申请认证商户及发布冻榴莲肉供需信息。
             </p>

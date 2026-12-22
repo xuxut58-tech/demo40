@@ -43,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return snap.data() as UserProfile;
     }
 
-    const displayName = (user.displayName || user.email?.split('@')[0] || '金枕汇用户').slice(0, 60);
+    const displayName = (user.displayName || user.email?.split('@')[0] || '榴联企服用户').slice(0, 60);
     const avatarUrl = (user.photoURL || '').slice(0, 500);
 
     const newProfilePayload = {

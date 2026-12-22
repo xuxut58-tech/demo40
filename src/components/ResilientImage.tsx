@@ -10,9 +10,10 @@ interface ResilientImageProps {
 export function ResilientImage({ src, alt, className = '' }: ResilientImageProps) {
   const [failed, setFailed] = useState(false);
 
-  const resolvedSrc = src.startsWith('/src/assets/')
-    ? `${import.meta.env.BASE_URL}${src.slice(1)}`
-    : src;
+  const rawSrc = src || '';
+  const resolvedSrc = rawSrc.startsWith('/src/assets/')
+    ? `${import.meta.env.BASE_URL}${rawSrc.slice(1)}`
+    : rawSrc;
 
   if (!resolvedSrc || failed) {
     return (

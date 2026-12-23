@@ -1,5 +1,12 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  User,
+} from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import {
   ADMIN_EMAIL,
@@ -20,6 +27,7 @@ interface AuthContextValue {
   isVerifiedMerchant: boolean;
   authError: string | null;
   signIn: () => Promise<void>;
+  signInRedirect: () => Promise<void>;
   logOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateDisplayName: (newName: string) => Promise<void>;
@@ -105,6 +113,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Complete redirect-based Google sign-in if the browser used redirect fallback
+    getRedirectResult(auth).catch((error) => {
+      const code = (error as { code?: string })?.code || '';
+      if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : '';
+        setAuthError(
+          `当前域名（${host}）尚未加入 Firebase 授权域名列表，请在 Firebase 控制台 Authentication → Settings → Authorized domains 中添加。`,
+        );
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError('无法连接 Google 登录服务，请检查网络环境后重试。');
+      } else if (code && code !== 'auth/null-user') {
+        console.error('Redirect sign-in error:', error);
+        setAuthError('跳转登录未能完成，请重试。');
+      }
+    });
+
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       if (!user) {
@@ -133,19 +157,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsub;
   }, [checkAdminRole, ensureUserProfile]);
 
+  const mapAuthError = useCallback((error: unknown): string => {
+    const code = (error as { code?: string })?.code || '';
+    const msg = error instanceof Error ? error.message : String(error);
+    if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      return `当前域名（${host}）未授权：请在 Firebase 控制台 Authentication → Settings → Authorized domains 中添加该域名。`;
+    }
+    if (code === 'auth/popup-closed-by-user' || msg.includes('popup-closed-by-user')) {
+      return '已取消登录窗口。';
+    }
+    if (code === 'auth/cancelled-popup-request' || msg.includes('cancelled-popup-request')) {
+      return '已有正在打开的登录窗口，请先完成或关闭它。';
+    }
+    if (code === 'auth/network-request-failed' || msg.includes('network-request-failed')) {
+      return '无法连接 Google 登录服务，请确认当前网络可以访问 Google。';
+    }
+    if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
+      return '浏览器拦截了登录弹窗，请允许弹窗或点击“跳转方式登录”。';
+    }
+    return `登录失败（${code || '未知原因'}），请稍后重试或改用跳转方式登录。`;
+  }, []);
+
+  const signInRedirect = useCallback(async () => {
+    setAuthError(null);
+    try {
+      await signInWithRedirect(auth, googleProvider);
+    } catch (error) {
+      setAuthError(mapAuthError(error));
+    }
+  }, [mapAuthError]);
+
   const signIn = useCallback(async () => {
     setAuthError(null);
     try {
+      // Keep signInWithPopup synchronous with user click gesture so browsers allow opening the popup
       await signInWithPopup(auth, googleProvider);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      if (msg.includes('popup-closed-by-user')) {
-        setAuthError('已取消登录窗口。');
-      } else {
-        setAuthError('登录失败，请允许弹窗后重试。');
+      const code = (error as { code?: string })?.code || '';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          setAuthError(mapAuthError(redirectErr));
+          return;
+        }
       }
+      setAuthError(mapAuthError(error));
     }
-  }, []);
+  }, [mapAuthError]);
 
   const logOut = useCallback(async () => {
     setAuthError(null);
@@ -185,6 +246,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isVerifiedMerchant,
         authError,
         signIn,
+        signInRedirect,
         logOut,
         refreshProfile,
         updateDisplayName,

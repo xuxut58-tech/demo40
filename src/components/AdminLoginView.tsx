@@ -9,7 +9,15 @@ interface AdminLoginViewProps {
 }
 
 export function AdminLoginView({ onBack, standalone = false }: AdminLoginViewProps) {
-  const { firebaseUser, authReady, authError, clearAuthError, signIn, logOut } = useAuth();
+  const {
+    firebaseUser,
+    authReady,
+    authError,
+    clearAuthError,
+    signIn,
+    signInRedirect,
+    logOut,
+  } = useAuth();
   const [signingIn, setSigningIn] = useState(false);
 
   const handleAdminSignIn = async () => {
@@ -22,11 +30,22 @@ export function AdminLoginView({ onBack, standalone = false }: AdminLoginViewPro
     }
   };
 
+  const handleRedirectSignIn = async () => {
+    clearAuthError();
+    setSigningIn(true);
+    try {
+      await signInRedirect();
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
   const handleSwitchAccount = async () => {
     clearAuthError();
     setSigningIn(true);
     try {
-      await logOut();
+      // Do NOT await logOut() before signIn(): browsers block popups outside synchronous user click gesture.
+      // googleProvider already sets prompt: 'select_account'.
       await signIn();
     } finally {
       setSigningIn(false);
@@ -68,7 +87,7 @@ export function AdminLoginView({ onBack, standalone = false }: AdminLoginViewPro
         </div>
 
         {authError && (
-          <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-xs text-red-700">
+          <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-xs text-red-700 leading-relaxed">
             {authError}
           </div>
         )}
@@ -76,14 +95,24 @@ export function AdminLoginView({ onBack, standalone = false }: AdminLoginViewPro
         {!authReady ? (
           <div className="h-12 bg-[#F0F2F0] rounded-xl animate-pulse" />
         ) : !firebaseUser ? (
-          <button
-            type="button"
-            disabled={signingIn}
-            onClick={() => void handleAdminSignIn()}
-            className="w-full min-h-[48px] px-5 py-3 text-sm font-semibold text-white bg-[#14533D] hover:bg-[#0F4230] rounded-xl transition-colors cursor-pointer disabled:opacity-60"
-          >
-            {signingIn ? '正在验证登录...' : '使用管理员 Google 账号登录'}
-          </button>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              disabled={signingIn}
+              onClick={() => void handleAdminSignIn()}
+              className="w-full min-h-[48px] px-5 py-3 text-sm font-semibold text-white bg-[#14533D] hover:bg-[#0F4230] rounded-xl transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {signingIn ? '正在验证登录...' : '使用管理员 Google 账号登录'}
+            </button>
+            <button
+              type="button"
+              disabled={signingIn}
+              onClick={() => void handleRedirectSignIn()}
+              className="w-full min-h-[38px] text-xs font-medium text-[#56605A] hover:text-[#14533D] underline underline-offset-4 cursor-pointer disabled:opacity-60"
+            >
+              弹窗打不开？改用当前页面跳转登录
+            </button>
+          </div>
         ) : (
           <div className="space-y-4">
             <div className="bg-[#FAF3E6] border border-[#E6D1AC] rounded-xl p-4 space-y-1 text-xs">
@@ -101,6 +130,15 @@ export function AdminLoginView({ onBack, standalone = false }: AdminLoginViewPro
                 className="w-full min-h-[46px] px-5 py-2.5 text-sm font-semibold text-white bg-[#14533D] hover:bg-[#0F4230] rounded-xl transition-colors cursor-pointer disabled:opacity-60"
               >
                 {signingIn ? '正在切换账号...' : '切换管理员账号登录'}
+              </button>
+
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={() => void handleRedirectSignIn()}
+                className="w-full min-h-[36px] text-xs font-medium text-[#56605A] hover:text-[#14533D] underline underline-offset-4 cursor-pointer disabled:opacity-60"
+              >
+                弹窗打不开？改用当前页面跳转切换
               </button>
 
               <button

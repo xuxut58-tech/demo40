@@ -13,16 +13,23 @@ import { ListingDetailSheet } from './components/ListingDetailSheet';
 import { PublishView } from './components/PublishView';
 import { MessagesView } from './components/MessagesView';
 import { ProfileView } from './components/ProfileView';
-import { AdminConsoleView } from './components/AdminConsoleView';
 import {
   addUserFavorite,
   checkAlreadySeeded,
   fetchApprovedListings,
+  fetchFixedOptions,
   fetchUserFavorites,
   removeUserFavorite,
   seedInitialDurianListings,
 } from './services/firestoreService';
-import { AppTab, DurianListing, ViewLayoutMode } from './types';
+import {
+  AppTab,
+  DEFAULT_FIXED_OPTIONS,
+  DurianListing,
+  ResolvedFixedOptions,
+  resolveFixedOptions,
+  ViewLayoutMode,
+} from './types';
 
 const LAYOUT_STORAGE_KEY = 'jinzhenhui_layout';
 const FAVORITES_STORAGE_KEY = 'jinzhenhui_favorites';
@@ -63,12 +70,22 @@ function AppShell() {
   const [activeTab, setActiveTab] = useState<AppTab>('market');
   const [layoutMode, setLayoutMode] = useState<ViewLayoutMode>(readStoredLayout);
   const [listings, setListings] = useState<DurianListing[]>([]);
+  const [fixedOptions, setFixedOptions] = useState<ResolvedFixedOptions>(DEFAULT_FIXED_OPTIONS);
   const [loadingListings, setLoadingListings] = useState(true);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(readStoredFavorites);
   const [selectedListing, setSelectedListing] = useState<DurianListing | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [alreadySeeded, setAlreadySeeded] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const loadFixedOptions = useCallback(async () => {
+    try {
+      const items = await fetchFixedOptions();
+      setFixedOptions(resolveFixedOptions(items));
+    } catch (error) {
+      console.error('Failed to load fixed options:', error);
+    }
+  }, []);
 
   const loadPublicListings = useCallback(async () => {
     setLoadingListings(true);
@@ -85,7 +102,8 @@ function AppShell() {
   useEffect(() => {
     if (!authReady) return;
     void loadPublicListings();
-  }, [authReady, loadPublicListings]);
+    void loadFixedOptions();
+  }, [authReady, loadPublicListings, loadFixedOptions]);
 
   // Sync favorites from Firestore when signed in; keep localStorage fallback for guests
   useEffect(() => {
@@ -255,6 +273,7 @@ function AppShell() {
 
         {activeTab === 'publish' && (
           <PublishView
+            fixedOptions={fixedOptions}
             onPublished={() => {
               void loadPublicListings();
               showToast('供需信息提交成功。');
@@ -270,25 +289,13 @@ function AppShell() {
 
         {activeTab === 'profile' && (
           <ProfileView
+            fixedOptions={fixedOptions}
             favoriteCount={favoriteIds.size}
             onOpenDetail={setSelectedListing}
             onListingsChanged={() => void loadPublicListings()}
             onGoPublish={() => handleSelectTab('publish')}
             onGoMessages={() => handleSelectTab('messages')}
             onGoFavorites={() => handleSelectTab('favorites')}
-            onGoAdmin={() => handleSelectTab('admin')}
-          />
-        )}
-
-        {activeTab === 'admin' && (
-          <AdminConsoleView
-            onOpenDetail={setSelectedListing}
-            onPublicListingsChanged={() => void loadPublicListings()}
-            onSeedData={handleSeedData}
-            seeding={seeding}
-            alreadySeeded={alreadySeeded}
-            onPendingCountChange={() => undefined}
-            onBack={() => handleSelectTab('profile')}
           />
         )}
       </main>

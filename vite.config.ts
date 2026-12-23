@@ -7,6 +7,14 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     base: './',
+    build: {
+      rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          web: path.resolve(__dirname, 'web/index.html'),
+        },
+      },
+    },
     plugins: [
       react(),
       tailwindcss(),

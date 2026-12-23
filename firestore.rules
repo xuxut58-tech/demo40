@@ -111,10 +111,7 @@ service cloud.firestore {
         isValidId(data.uid) &&
         isBoundedString(data.companyName, 2, 80) &&
         isBoundedString(data.licenseNo, 6, 40) &&
-        (data.businessType == '冷链贸易商' ||
-          data.businessType == '源头工厂' ||
-          data.businessType == '口岸进口商' ||
-          data.businessType == '烘焙/餐饮采购') &&
+        isBoundedString(data.businessType, 1, 40) &&
         isBoundedString(data.warehouseCity, 2, 40) &&
         isBoundedString(data.contactName, 1, 40) &&
         isBoundedString(data.phone, 6, 30) &&
@@ -153,7 +150,7 @@ service cloud.firestore {
         isBoundedString(data.title, 4, 80) &&
         isBoundedString(data.variety, 2, 40) &&
         isBoundedString(data.grade, 1, 30) &&
-        (data.origin == '泰国' || data.origin == '马来西亚' || data.origin == '越南' || data.origin == '其他产地') &&
+        isBoundedString(data.origin, 1, 30) &&
         isBoundedString(data.spec, 1, 40) &&
         (!('specBagKg' in data) || (data.specBagKg is number && data.specBagKg > 0 && data.specBagKg <= 10000)) &&
         (!('specBagsPerPiece' in data) || (data.specBagsPerPiece is number && data.specBagsPerPiece > 0 && data.specBagsPerPiece <= 10000)) &&
@@ -222,6 +219,20 @@ service cloud.firestore {
         data.seeded is bool &&
         data.seededAt is timestamp &&
         isValidId(data.seededBy);
+    }
+
+    function isValidFixedOption(data) {
+      return data.keys().hasAll(['category', 'label', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['category', 'label', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        (data.category == 'variety' ||
+          data.category == 'grade' ||
+          data.category == 'origin' ||
+          data.category == 'city' ||
+          data.category == 'business_type') &&
+        isBoundedString(data.label, 1, 40) &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
     }
 
     // ---- Collection Match Rules ----
@@ -506,6 +517,22 @@ service cloud.firestore {
       allow list: if false;
       allow create, update: if isValidId(docId) && isAdmin() && isValidSystemMeta(incoming()) && incoming().seededAt == request.time && incoming().seededBy == request.auth.uid;
       allow delete: if false;
+    }
+
+    match /fixed_options/{optionId} {
+      allow get: if isValidId(optionId);
+      allow list: if true;
+      allow create: if isValidId(optionId) &&
+        isAdmin() &&
+        isValidFixedOption(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(optionId) &&
+        isAdmin() &&
+        isValidFixedOption(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(optionId) && isAdmin();
     }
   }
 }

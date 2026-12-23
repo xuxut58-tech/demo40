@@ -11,8 +11,12 @@ export function ResilientImage({ src, alt, className = '' }: ResilientImageProps
   const [failed, setFailed] = useState(false);
 
   const rawSrc = src || '';
+  const isNestedWebPage =
+    typeof window !== 'undefined' && /\/web(\/|$)/.test(window.location.pathname);
   const resolvedSrc = rawSrc.startsWith('/src/assets/')
-    ? `${import.meta.env.BASE_URL}${rawSrc.slice(1)}`
+    ? isNestedWebPage
+      ? `..${rawSrc}`
+      : `${import.meta.env.BASE_URL}${rawSrc.slice(1)}`
     : rawSrc;
 
   if (!resolvedSrc || failed) {

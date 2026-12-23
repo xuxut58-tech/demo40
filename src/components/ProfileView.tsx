@@ -13,10 +13,12 @@ import {
   BUSINESS_TYPE_OPTIONS,
   BusinessType,
   CITY_OPTIONS,
+  DEFAULT_FIXED_OPTIONS,
   DurianListing,
   formatQuantityDisplay,
   formatTimestamp,
   MerchantApplication,
+  ResolvedFixedOptions,
   resolveQuantityKg,
 } from '../types';
 import { useAuth } from '../contexts/AuthContext';
@@ -31,13 +33,13 @@ import {
 import { formatFriendlyFirestoreError } from '../firebase';
 
 interface ProfileViewProps {
+  fixedOptions?: ResolvedFixedOptions;
   favoriteCount: number;
   onOpenDetail: (listing: DurianListing) => void;
   onListingsChanged: () => void;
   onGoPublish: () => void;
   onGoMessages: () => void;
   onGoFavorites: () => void;
-  onGoAdmin: () => void;
 }
 
 function WeChatIcon({ className }: { className?: string }) {
@@ -61,13 +63,13 @@ const STATUS_LABELS: Record<DurianListing['status'], { text: string; color: stri
 };
 
 export function ProfileView({
+  fixedOptions = DEFAULT_FIXED_OPTIONS,
   favoriteCount,
   onOpenDetail,
   onListingsChanged,
   onGoPublish,
   onGoMessages,
   onGoFavorites,
-  onGoAdmin,
 }: ProfileViewProps) {
   const {
     firebaseUser,
@@ -93,11 +95,20 @@ export function ProfileView({
   // Merchant application form
   const [companyName, setCompanyName] = useState('');
   const [licenseNo, setLicenseNo] = useState('');
-  const [businessType, setBusinessType] = useState<BusinessType>(BUSINESS_TYPE_OPTIONS[0]);
-  const [warehouseCity, setWarehouseCity] = useState<string>(CITY_OPTIONS[0]);
+  const [businessType, setBusinessType] = useState<BusinessType>(fixedOptions.business_type[0] || '');
+  const [warehouseCity, setWarehouseCity] = useState<string>(fixedOptions.city[0] || '');
   const [contactName, setContactName] = useState('');
   const [phone, setPhone] = useState('');
   const [wechatId, setWechatId] = useState('');
+
+  useEffect(() => {
+    if (!fixedOptions.business_type.includes(businessType) && fixedOptions.business_type[0]) {
+      setBusinessType(fixedOptions.business_type[0]);
+    }
+    if (!fixedOptions.city.includes(warehouseCity) && fixedOptions.city[0]) {
+      setWarehouseCity(fixedOptions.city[0]);
+    }
+  }, [fixedOptions, businessType, warehouseCity]);
   const [submittingApp, setSubmittingApp] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -380,7 +391,7 @@ export function ProfileView({
         <div className="px-5 py-3 border-b border-[#E3E7E3]">
           <h2 className="text-xs font-semibold text-[#56605A]">常用功能</h2>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[#E3E7E3]">
+        <div className="grid grid-cols-3 gap-px bg-[#E3E7E3]">
           <button
             type="button"
             onClick={onGoPublish}
@@ -407,25 +418,6 @@ export function ProfileView({
               我的收藏 ({favoriteCount})
             </span>
           </button>
-          {isAdmin ? (
-            <button
-              type="button"
-              onClick={onGoAdmin}
-              className="min-h-[76px] p-4 bg-white flex flex-col items-center justify-center gap-1.5 hover:bg-[#F7F8F7] transition-colors cursor-pointer"
-            >
-              <ShieldCheck className="w-5 h-5 text-[#14533D]" strokeWidth={1.8} />
-              <span className="text-xs font-semibold text-[#171C19] whitespace-nowrap">后台审核</span>
-            </button>
-          ) : (
-            <div className="min-h-[76px] p-4 flex flex-col items-center justify-center gap-1 bg-[#FAFBF9]">
-              <span className="text-xs font-semibold text-[#56605A] whitespace-nowrap">
-                {isVerifiedMerchant ? '已获商户认证' : '普通会员'}
-              </span>
-              <span className="text-[11px] text-[#78827C]">
-                {isVerifiedMerchant ? '可查看完整联系' : '可浏览与留言'}
-              </span>
-            </div>
-          )}
         </div>
       </section>
 
@@ -492,7 +484,7 @@ export function ProfileView({
                     onChange={(e) => setBusinessType(e.target.value as BusinessType)}
                     className="w-full h-11 px-3 border border-[#E3E7E3] rounded-lg text-sm bg-white focus:outline-none focus:border-[#14533D]"
                   >
-                    {BUSINESS_TYPE_OPTIONS.map((b) => (
+                    {fixedOptions.business_type.map((b) => (
                       <option key={b} value={b}>{b}</option>
                     ))}
                   </select>
@@ -505,7 +497,7 @@ export function ProfileView({
                     onChange={(e) => setWarehouseCity(e.target.value)}
                     className="w-full h-11 px-3 border border-[#E3E7E3] rounded-lg text-sm bg-white focus:outline-none focus:border-[#14533D]"
                   >
-                    {CITY_OPTIONS.map((c) => (
+                    {fixedOptions.city.map((c) => (
                       <option key={c} value={c}>{c}</option>
                     ))}
                   </select>

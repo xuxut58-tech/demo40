@@ -152,7 +152,8 @@
         },
         "businessType": {
           "type": "string",
-          "enum": ["冷链贸易商", "源头工厂", "口岸进口商", "烘焙/餐饮采购"]
+          "minLength": 1,
+          "maxLength": 40
         },
         "warehouseCity": {
           "type": "string",
@@ -249,7 +250,8 @@
         },
         "origin": {
           "type": "string",
-          "enum": ["泰国", "马来西亚", "越南", "其他产地"]
+          "minLength": 1,
+          "maxLength": 30
         },
         "spec": {
           "type": "string",
@@ -537,6 +539,34 @@
         }
       },
       "required": ["uid", "listingId", "createdAt"]
+    },
+    "FixedOption": {
+      "title": "FixedOption",
+      "description": "Administrator-managed fixed dictionary option (variety, grade, origin, city, business type).",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["variety", "grade", "origin", "city", "business_type"]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["category", "label", "sortOrder", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -575,6 +605,10 @@
     "/system_meta/{docId}": {
       "schema": { "$ref": "#/entities/SystemMeta" },
       "description": "One-time seeding sentinel document."
+    },
+    "/fixed_options/{optionId}": {
+      "schema": { "$ref": "#/entities/FixedOption" },
+      "description": "Public read, admin write fixed dictionary options for forms and filters."
     }
   }
 }

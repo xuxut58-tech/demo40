@@ -15,8 +15,11 @@ import {
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   BusinessType,
+  DEFAULT_FIXED_OPTIONS,
   DurianListing,
   DurianOrigin,
+  FixedOption,
+  FixedOptionCategory,
   formatPriceDisplay,
   ListingContact,
   ListingMessage,
@@ -909,3 +912,95 @@ export async function removeUserFavorite(uid: string, listingId: string): Promis
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+// ---- Admin Listing + Contact Cleanup ----
+export async function deleteListingAndContact(listingId: string): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'listings', listingId));
+  batch.delete(doc(db, 'listing_contacts', listingId));
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `listings/${listingId}`);
+  }
+}
+
+// ---- Admin-Managed Fixed Dictionary Options ----
+export async function fetchFixedOptions(): Promise<FixedOption[]> {
+  const path = 'fixed_options';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(200)));
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<FixedOption, 'id'>) }))
+      .sort((a, b) => {
+        if (a.category !== b.category) return a.category.localeCompare(b.category);
+        return a.sortOrder - b.sortOrder;
+      });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function addFixedOption(
+  category: FixedOptionCategory,
+  label: string,
+  sortOrder = 100,
+): Promise<string> {
+  const optionId = makeId('opt');
+  const cleanLabel = clampString(label, 40);
+  const path = `fixed_options/${optionId}`;
+  try {
+    await setDoc(doc(db, 'fixed_options', optionId), {
+      category,
+      label: cleanLabel,
+      sortOrder: Math.max(0, Math.min(10000, Math.round(sortOrder))),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return optionId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteFixedOption(optionId: string): Promise<void> {
+  const path = `fixed_options/${optionId}`;
+  try {
+    await deleteDoc(doc(db, 'fixed_options', optionId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function seedDefaultFixedOptions(existing: FixedOption[]): Promise<number> {
+  const existingKeys = new Set(existing.map((item) => `${item.category}::${item.label}`));
+  const categories = Object.keys(DEFAULT_FIXED_OPTIONS) as FixedOptionCategory[];
+  const batch = writeBatch(db);
+  let count = 0;
+
+  for (const cat of categories) {
+    const defaults = DEFAULT_FIXED_OPTIONS[cat];
+    defaults.forEach((label, idx) => {
+      const key = `${cat}::${label}`;
+      if (existingKeys.has(key)) return;
+      const safeId = `def_${cat}_${idx}_${Math.random().toString(36).slice(2, 6)}`;
+      batch.set(doc(db, 'fixed_options', safeId), {
+        category: cat,
+        label,
+        sortOrder: (idx + 1) * 10,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      count += 1;
+    });
+  }
+
+  if (count === 0) return 0;
+  try {
+    await batch.commit();
+    return count;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'fixed_options');
+  }
+}
+

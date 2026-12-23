@@ -3,9 +3,27 @@ export type ListingType = 'sell' | 'buy';
 export type ListingStatus = 'pending' | 'approved' | 'rejected' | 'archived';
 export type PinRequestStatus = 'none' | 'requested' | 'approved' | 'rejected';
 export type PriceUnit = 'ton' | 'kg' | 'negotiable';
-export type DurianOrigin = '泰国' | '马来西亚' | '越南' | '其他产地';
-export type BusinessType = '冷链贸易商' | '源头工厂' | '口岸进口商' | '烘焙/餐饮采购';
+export type DurianOrigin = string;
+export type BusinessType = string;
 export type ApplicationStatus = 'pending' | 'approved' | 'rejected';
+export type FixedOptionCategory = 'variety' | 'grade' | 'origin' | 'city' | 'business_type';
+
+export interface FixedOption {
+  id: string;
+  category: FixedOptionCategory;
+  label: string;
+  sortOrder: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ResolvedFixedOptions {
+  variety: string[];
+  grade: string[];
+  origin: string[];
+  city: string[];
+  business_type: string[];
+}
 
 export interface UserProfile {
   uid: string;
@@ -133,6 +151,45 @@ export const GRADE_OPTIONS = ['A级整肉', 'B级碎肉', 'AB混装', '液氮冻
 export const ORIGIN_OPTIONS: DurianOrigin[] = ['泰国', '马来西亚', '越南', '其他产地'];
 export const CITY_OPTIONS = ['广州江南', '上海辉展', '深圳海吉星', '凭祥口岸', '成都雨润', '北京新发地', '杭州果品'] as const;
 export const BUSINESS_TYPE_OPTIONS: BusinessType[] = ['冷链贸易商', '源头工厂', '口岸进口商', '烘焙/餐饮采购'];
+
+export const FIXED_OPTION_CATEGORY_LABELS: Record<FixedOptionCategory, string> = {
+  variety: '榴莲品种',
+  grade: '等级规格',
+  origin: '产地',
+  city: '冷库城市',
+  business_type: '商户主营身份',
+};
+
+export const DEFAULT_FIXED_OPTIONS: ResolvedFixedOptions = {
+  variety: [...VARIETY_OPTIONS],
+  grade: [...GRADE_OPTIONS],
+  origin: [...ORIGIN_OPTIONS],
+  city: [...CITY_OPTIONS],
+  business_type: [...BUSINESS_TYPE_OPTIONS],
+};
+
+export function resolveFixedOptions(items: FixedOption[]): ResolvedFixedOptions {
+  const grouped: ResolvedFixedOptions = {
+    variety: [],
+    grade: [],
+    origin: [],
+    city: [],
+    business_type: [],
+  };
+  const sorted = [...items].sort((a, b) => a.sortOrder - b.sortOrder);
+  for (const item of sorted) {
+    if (grouped[item.category] && !grouped[item.category].includes(item.label)) {
+      grouped[item.category].push(item.label);
+    }
+  }
+  return {
+    variety: grouped.variety.length > 0 ? grouped.variety : DEFAULT_FIXED_OPTIONS.variety,
+    grade: grouped.grade.length > 0 ? grouped.grade : DEFAULT_FIXED_OPTIONS.grade,
+    origin: grouped.origin.length > 0 ? grouped.origin : DEFAULT_FIXED_OPTIONS.origin,
+    city: grouped.city.length > 0 ? grouped.city : DEFAULT_FIXED_OPTIONS.city,
+    business_type: grouped.business_type.length > 0 ? grouped.business_type : DEFAULT_FIXED_OPTIONS.business_type,
+  };
+}
 
 export function maskPhone(phone: string): string {
   const clean = phone.trim();

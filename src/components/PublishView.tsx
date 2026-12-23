@@ -1,16 +1,14 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
 import {
-  CITY_OPTIONS,
+  DEFAULT_FIXED_OPTIONS,
   DurianOrigin,
-  GRADE_OPTIONS,
   ListingType,
   maskPhone,
   maskWechat,
-  ORIGIN_OPTIONS,
   PriceUnit,
   PRODUCT_IMAGES,
-  VARIETY_OPTIONS,
+  ResolvedFixedOptions,
 } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { createListingWithContact } from '../services/firestoreService';
@@ -18,6 +16,7 @@ import { formatFriendlyFirestoreError } from '../firebase';
 import { ResilientImage } from './ResilientImage';
 
 interface PublishViewProps {
+  fixedOptions?: ResolvedFixedOptions;
   onPublished: () => void;
   onGoProfile: () => void;
   onBack?: () => void;
@@ -30,22 +29,42 @@ const IMAGE_PRESETS = [
   { label: '液氮急冻瓣', url: PRODUCT_IMAGES.ln2Lobes },
 ];
 
-export function PublishView({ onPublished, onGoProfile, onBack }: PublishViewProps) {
+export function PublishView({
+  fixedOptions = DEFAULT_FIXED_OPTIONS,
+  onPublished,
+  onGoProfile,
+  onBack,
+}: PublishViewProps) {
   const { firebaseUser, profile, isAdmin, isVerifiedMerchant, signIn, refreshProfile } = useAuth();
 
   const [type, setType] = useState<ListingType>('sell');
   const [title, setTitle] = useState('');
-  const [variety, setVariety] = useState<string>(VARIETY_OPTIONS[0]);
-  const [grade, setGrade] = useState<string>(GRADE_OPTIONS[0]);
-  const [origin, setOrigin] = useState<DurianOrigin>('泰国');
+  const [variety, setVariety] = useState<string>(fixedOptions.variety[0] || '');
+  const [grade, setGrade] = useState<string>(fixedOptions.grade[0] || '');
+  const [origin, setOrigin] = useState<DurianOrigin>(fixedOptions.origin[0] || '泰国');
   const [specBagKg, setSpecBagKg] = useState('5');
   const [specBagsPerPiece, setSpecBagsPerPiece] = useState('2');
   const [quantityPieces, setQuantityPieces] = useState('1000');
   const [priceUnit, setPriceUnit] = useState<PriceUnit>('ton');
   const [priceAmount, setPriceAmount] = useState('56000');
   const [storageTemp, setStorageTemp] = useState('-18℃冷冻');
-  const [warehouseCity, setWarehouseCity] = useState<string>(CITY_OPTIONS[0]);
+  const [warehouseCity, setWarehouseCity] = useState<string>(fixedOptions.city[0] || '');
   const [shelfLife, setShelfLife] = useState('18个月');
+
+  useEffect(() => {
+    if (!fixedOptions.variety.includes(variety) && fixedOptions.variety[0]) {
+      setVariety(fixedOptions.variety[0]);
+    }
+    if (!fixedOptions.grade.includes(grade) && fixedOptions.grade[0]) {
+      setGrade(fixedOptions.grade[0]);
+    }
+    if (!fixedOptions.origin.includes(origin) && fixedOptions.origin[0]) {
+      setOrigin(fixedOptions.origin[0]);
+    }
+    if (!fixedOptions.city.includes(warehouseCity) && fixedOptions.city[0]) {
+      setWarehouseCity(fixedOptions.city[0]);
+    }
+  }, [fixedOptions, variety, grade, origin, warehouseCity]);
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState<string>(IMAGE_PRESETS[0].url);
   const [contactName, setContactName] = useState('');
@@ -346,7 +365,7 @@ export function PublishView({ onPublished, onGoProfile, onBack }: PublishViewPro
               onChange={(e) => setVariety(e.target.value)}
               className="w-full h-11 px-3 bg-white border border-[#E3E7E3] rounded-lg text-sm text-[#171C19] focus:outline-none focus:border-[#14533D]"
             >
-              {VARIETY_OPTIONS.map((v) => (
+              {fixedOptions.variety.map((v) => (
                 <option key={v} value={v}>{v}</option>
               ))}
             </select>
@@ -360,7 +379,7 @@ export function PublishView({ onPublished, onGoProfile, onBack }: PublishViewPro
               onChange={(e) => setGrade(e.target.value)}
               className="w-full h-11 px-3 bg-white border border-[#E3E7E3] rounded-lg text-sm text-[#171C19] focus:outline-none focus:border-[#14533D]"
             >
-              {GRADE_OPTIONS.map((g) => (
+              {fixedOptions.grade.map((g) => (
                 <option key={g} value={g}>{g}</option>
               ))}
             </select>
@@ -374,7 +393,7 @@ export function PublishView({ onPublished, onGoProfile, onBack }: PublishViewPro
               onChange={(e) => setOrigin(e.target.value as DurianOrigin)}
               className="w-full h-11 px-3 bg-white border border-[#E3E7E3] rounded-lg text-sm text-[#171C19] focus:outline-none focus:border-[#14533D]"
             >
-              {ORIGIN_OPTIONS.map((o) => (
+              {fixedOptions.origin.map((o) => (
                 <option key={o} value={o}>{o}</option>
               ))}
             </select>
@@ -440,7 +459,7 @@ export function PublishView({ onPublished, onGoProfile, onBack }: PublishViewPro
               onChange={(e) => setWarehouseCity(e.target.value)}
               className="w-full h-11 px-3 bg-white border border-[#E3E7E3] rounded-lg text-sm text-[#171C19] focus:outline-none focus:border-[#14533D]"
             >
-              {CITY_OPTIONS.map((c) => (
+              {fixedOptions.city.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>

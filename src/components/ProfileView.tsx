@@ -78,7 +78,6 @@ export function ProfileView({
     isVerifiedMerchant,
     authError,
     signIn,
-    signInRedirect,
     logOut,
     updateDisplayName,
   } = useAuth();
@@ -180,14 +179,6 @@ export function ProfileView({
               className="w-full min-h-[46px] px-5 py-2.5 text-sm font-medium text-[#171C19] bg-[#F7F8F7] hover:bg-[#EAECE9] border border-[#E3E7E3] rounded-xl transition-colors cursor-pointer"
             >
               使用 Google 账号登录
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void signInRedirect()}
-              className="w-full min-h-[34px] text-xs font-medium text-[#56605A] hover:text-[#14533D] underline underline-offset-4 cursor-pointer"
-            >
-              弹窗打不开？改用当前页面跳转登录
             </button>
 
             {authError && (

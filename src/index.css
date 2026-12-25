@@ -50,3 +50,33 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Smooth horizontal marquee for homepage verified merchants bar */
+@keyframes merchant-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.merchant-marquee-track {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  animation: merchant-marquee 26s linear infinite;
+}
+
+.merchant-marquee:hover .merchant-marquee-track,
+.merchant-marquee:active .merchant-marquee-track,
+.merchant-marquee:focus-within .merchant-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .merchant-marquee-track {
+    animation: none;
+  }
+}
+

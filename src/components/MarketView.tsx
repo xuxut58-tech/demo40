@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { LayoutGrid, List, Search, Star, X } from 'lucide-react';
+import { LayoutGrid, List, Search, ShieldCheck, Star, X } from 'lucide-react';
 import {
   DurianListing,
   formatQuantityDisplay,
@@ -42,6 +42,29 @@ export function MarketView({
   const { isAdmin, isVerifiedMerchant, firebaseUser } = useAuth();
   const [typeFilter, setTypeFilter] = useState<'all' | ListingType>('all');
   const [searchText, setSearchText] = useState('');
+
+  const verifiedMerchants = useMemo(() => {
+    const map = new Map<string, { name: string; badge: string; city: string; count: number }>();
+    for (const item of listings) {
+      if (!item.publisherVerified) continue;
+      const name = item.publisherName?.trim();
+      if (!name) continue;
+      const existing = map.get(name);
+      if (existing) {
+        existing.count += 1;
+        if (!existing.badge && item.publisherBadge) existing.badge = item.publisherBadge;
+        if (!existing.city && item.warehouseCity) existing.city = item.warehouseCity;
+      } else {
+        map.set(name, {
+          name,
+          badge: item.publisherBadge?.trim() || '',
+          city: item.warehouseCity?.trim() || '',
+          count: 1,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [listings]);
 
   const filtered = useMemo(() => {
     const q = searchText.trim().toLowerCase();
@@ -128,6 +151,83 @@ export function MarketView({
           })}
         </div>
       </div>
+
+      {/* Verified Merchants Scrolling Strip */}
+      {!loading && verifiedMerchants.length > 0 && (
+        <div className="px-3 sm:px-4 md:px-6 lg:px-8 pt-2.5">
+          <div className="bg-white border border-[#E3E7E3] rounded-xl h-10 px-3 flex items-center gap-2.5 overflow-hidden">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <ShieldCheck className="w-4 h-4 text-[#A96E19] shrink-0" />
+              <span className="text-xs font-semibold text-[#171C19] whitespace-nowrap">认证商户</span>
+            </div>
+            <span className="w-px h-4 bg-[#E3E7E3] shrink-0" aria-hidden="true" />
+            <div className="merchant-marquee flex-1 overflow-hidden">
+              {verifiedMerchants.length >= 2 ? (
+                <div className="merchant-marquee-track">
+                  {[...verifiedMerchants, ...verifiedMerchants].map((merchant, idx) => {
+                    const isClone = idx >= verifiedMerchants.length;
+                    const isActive = searchText.trim() === merchant.name;
+                    const meta = [merchant.badge, merchant.city].filter(Boolean).join(' · ');
+                    return (
+                      <button
+                        key={`${merchant.name}-${idx}`}
+                        type="button"
+                        aria-hidden={isClone || undefined}
+                        tabIndex={isClone ? -1 : 0}
+                        onClick={() =>
+                          setSearchText((prev) => (prev.trim() === merchant.name ? '' : merchant.name))
+                        }
+                        className={`inline-flex items-center gap-1.5 mr-6 text-xs whitespace-nowrap transition-colors cursor-pointer ${
+                          isActive
+                            ? 'text-[#14533D] font-semibold'
+                            : 'text-[#171C19] hover:text-[#14533D]'
+                        }`}
+                      >
+                        <span className={isActive ? 'font-semibold' : 'font-medium'}>{merchant.name}</span>
+                        {meta && (
+                          <span className="text-[11px] text-[#78827C] font-normal">{meta}</span>
+                        )}
+                        <span className="text-[11px] text-[#A96E19] tabular-nums">
+                          {merchant.count}条
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex items-center overflow-hidden">
+                  {verifiedMerchants.map((merchant) => {
+                    const isActive = searchText.trim() === merchant.name;
+                    const meta = [merchant.badge, merchant.city].filter(Boolean).join(' · ');
+                    return (
+                      <button
+                        key={merchant.name}
+                        type="button"
+                        onClick={() =>
+                          setSearchText((prev) => (prev.trim() === merchant.name ? '' : merchant.name))
+                        }
+                        className={`inline-flex items-center gap-1.5 text-xs whitespace-nowrap transition-colors cursor-pointer ${
+                          isActive
+                            ? 'text-[#14533D] font-semibold'
+                            : 'text-[#171C19] hover:text-[#14533D]'
+                        }`}
+                      >
+                        <span className={isActive ? 'font-semibold' : 'font-medium'}>{merchant.name}</span>
+                        {meta && (
+                          <span className="text-[11px] text-[#78827C] font-normal">{meta}</span>
+                        )}
+                        <span className="text-[11px] text-[#A96E19] tabular-nums">
+                          {merchant.count}条
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Feed Content */}
       <div className="px-3 sm:px-4 md:px-6 lg:px-8 pt-3 md:pt-5">
